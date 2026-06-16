@@ -1,5 +1,6 @@
 function Initialize-AbrVbazTls {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Private helper name follows existing module terminology.')]
     param ()
 
     if ($script:AbrVbazTlsInitialized) {
@@ -554,144 +555,6 @@ function Format-AbrVbazPropertyLabel {
     $Label
 }
 
-function ConvertTo-AbrVbazTableObject {
-    [CmdletBinding()]
-    param (
-        $InputObject,
-        [string[]] $PreferredProperties
-    )
-
-    $Output = [ordered]@{}
-    foreach ($PropertyName in $PreferredProperties) {
-        $Value = Get-AbrVbazPropertyValue -InputObject $InputObject -Name $PropertyName
-        if (Test-AbrVbazDisplayValue -Value $Value) {
-            $Output[(Format-AbrVbazTablePropertyLabel -PropertyName $PropertyName -Value $Value)] = ConvertTo-AbrVbazTableValue -PropertyName $PropertyName -Value $Value
-        }
-    }
-
-    if ($Output.Count -lt 3 -and $InputObject) {
-        $SkippedFallbackProperties = @('links', '_links', 'embedded', '_embedded', 'href', 'rel')
-        foreach ($Property in $InputObject.PSObject.Properties | Where-Object { $_.Name -notin $SkippedFallbackProperties } | Select-Object -First 16) {
-            $Label = Format-AbrVbazPropertyLabel -Name $Property.Name
-            if (-not $Output.Contains($Label) -and (Test-AbrVbazDisplayValue -Value $Property.Value)) {
-                $Output[(Format-AbrVbazTablePropertyLabel -PropertyName $Property.Name -Value $Property.Value)] = ConvertTo-AbrVbazTableValue -PropertyName $Property.Name -Value $Property.Value
-            }
-        }
-    }
-
-    [pscustomobject]$Output
-}
-
-function ConvertTo-AbrVbazVmPolicyTableObject {
-    [CmdletBinding()]
-    param (
-        $InputObject
-    )
-
-    $Output = [ordered]@{}
-    foreach ($PropertyName in @('name', 'priority', 'isEnabled', 'backupType', 'snapshotStatus', 'backupStatus')) {
-        $Value = Get-AbrVbazPropertyValue -InputObject $InputObject -Name $PropertyName
-        if (Test-AbrVbazDisplayValue -Value $Value) {
-            $Output[(Format-AbrVbazPropertyLabel -Name $PropertyName)] = ConvertTo-AbrVbazDisplayValue -InputObject $Value
-        }
-    }
-
-    $ArchiveConfigured = Get-AbrVbazPropertyValue -InputObject $InputObject -Name 'isArchiveBackupConfigured'
-    if ($ArchiveConfigured -eq $true) {
-        $ArchiveStatus = Get-AbrVbazPropertyValue -InputObject $InputObject -Name 'archiveStatus'
-        if (Test-AbrVbazDisplayValue -Value $ArchiveStatus) {
-            $Output['Archive Status'] = ConvertTo-AbrVbazDisplayValue -InputObject $ArchiveStatus
-        }
-    }
-
-    foreach ($PropertyName in @('healthCheckStatus', 'indexingStatus', 'nextExecutionTime')) {
-        $Value = Get-AbrVbazPropertyValue -InputObject $InputObject -Name $PropertyName
-        if (Test-AbrVbazDisplayValue -Value $Value) {
-            $Output[(Format-AbrVbazPropertyLabel -Name $PropertyName)] = ConvertTo-AbrVbazDisplayValue -InputObject $Value
-        }
-    }
-
-    $BackupType = ConvertTo-AbrVbazDisplayValue -InputObject (Get-AbrVbazPropertyValue -InputObject $InputObject -Name 'backupType') -Default ''
-    if ($BackupType -notmatch 'selected\s*items?') {
-        $ExcludedItemsCount = Get-AbrVbazPropertyValue -InputObject $InputObject -Name 'excludedItemsCount'
-        if (Test-AbrVbazDisplayValue -Value $ExcludedItemsCount) {
-            $Output['Excluded Items Count'] = ConvertTo-AbrVbazDisplayValue -InputObject $ExcludedItemsCount
-        }
-    }
-
-    [pscustomobject]$Output
-}
-
-function Add-AbrVbazRestorePointValue {
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory)]
-        [System.Collections.Specialized.OrderedDictionary] $Output,
-        [Parameter(Mandatory)]
-        [string] $Label,
-        $InputObject,
-        [Parameter(Mandatory)]
-        [string[]] $Names,
-        [ValidateSet('Default', 'DateTime', 'Size')]
-        [string] $Type = 'Default'
-    )
-
-    $Value = Get-AbrVbazPropertyValue -InputObject $InputObject -Name $Names
-    if (-not (Test-AbrVbazDisplayValue -Value $Value)) {
-        return
-    }
-
-    if ($Type -eq 'DateTime') {
-        $Output["$Label ($(Get-AbrVbazDateTimeZoneLabel -Name $Names[0] -Value $Value))"] = ConvertTo-AbrVbazDateTimeDisplayValue -InputObject $Value
-    } elseif ($Type -eq 'Size') {
-        $Output[$Label] = ConvertTo-AbrVbazByteSize -Value $Value
-    } else {
-        $Output[$Label] = ConvertTo-AbrVbazDisplayValue -InputObject $Value
-    }
-}
-
-function ConvertTo-AbrVbazRestorePointTableObject {
-    [CmdletBinding()]
-    param (
-        $InputObject,
-        [Parameter(Mandatory)]
-        [ValidateSet('VirtualMachine', 'SQL', 'FileShare', 'CosmosDb', 'VNet')]
-        [string] $WorkloadType
-    )
-
-    $Output = [ordered]@{}
-    switch ($WorkloadType) {
-        'VirtualMachine' {
-            Add-AbrVbazRestorePointValue -Output $Output -Label 'Virtual Machine' -InputObject $InputObject -Names @('vmName', 'name')
-        }
-        'SQL' {
-            Add-AbrVbazRestorePointValue -Output $Output -Label 'Database' -InputObject $InputObject -Names @('databaseName', 'name')
-            Add-AbrVbazRestorePointValue -Output $Output -Label 'SQL Server' -InputObject $InputObject -Names @('sqlServerName', 'serverName', 'sqlServer')
-        }
-        'FileShare' {
-            Add-AbrVbazRestorePointValue -Output $Output -Label 'File Share' -InputObject $InputObject -Names @('fileShareName', 'name')
-        }
-        'CosmosDb' {
-            Add-AbrVbazRestorePointValue -Output $Output -Label 'Cosmos DB Account' -InputObject $InputObject -Names @('accountName', 'cosmosDbAccountName', 'name')
-        }
-        'VNet' {
-            Add-AbrVbazRestorePointValue -Output $Output -Label 'Virtual Network' -InputObject $InputObject -Names @('virtualNetworkName', 'vnetName', 'name')
-        }
-    }
-
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Policy' -InputObject $InputObject -Names @('policyName', 'jobName')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Point In Time' -InputObject $InputObject -Names @('pointInTime', 'creationTime', 'creationDate') -Type DateTime
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Repository' -InputObject $InputObject -Names @('repositoryName', 'backupRepositoryName')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Backup Destination' -InputObject $InputObject -Names @('backupDestination')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Region' -InputObject $InputObject -Names @('regionName', 'region')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'State' -InputObject $InputObject -Names @('state', 'status')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Type' -InputObject $InputObject -Names @('type')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'GFS Flags' -InputObject $InputObject -Names @('gfsFlags')
-    Add-AbrVbazRestorePointValue -Output $Output -Label 'Size' -InputObject $InputObject -Names @('backupSizeBytes', 'sizeInBytes', 'size') -Type Size
-
-    [pscustomobject]$Output
-}
-
 function Get-AbrVbazId {
     [CmdletBinding()]
     param ($InputObject)
@@ -864,9 +727,9 @@ function Import-AbrVbazCaptureInventory {
     foreach ($Name in $EndpointMap.Keys) {
         $Endpoint = $EndpointMap[$Name]
         $FullEndpoint = "/api/$($Options.ApiVersion)$Endpoint"
-        $Matches = @($Envelopes | Where-Object { $_.success -and ($_.path -eq $Endpoint -or $_.path -eq $FullEndpoint -or $_.path -like "*/$($Endpoint.TrimStart('/'))") })
+        $MatchedEnvelopes = @($Envelopes | Where-Object { $_.success -and ($_.path -eq $Endpoint -or $_.path -eq $FullEndpoint -or $_.path -like "*/$($Endpoint.TrimStart('/'))") })
         $Items = @()
-        foreach ($Envelope in $Matches) {
+        foreach ($Envelope in $MatchedEnvelopes) {
             $Items += @(Get-AbrVbazObjectCollection -InputObject $Envelope)
         }
         $script:AbrVbazInventory[$Name] = $Items
@@ -903,6 +766,7 @@ function Import-AbrVbazCaptureInventory {
 
 function Add-AbrVbazPolicyChildren {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Private helper name follows existing module terminology.')]
     param (
         [string] $CollectionName,
         [string] $BasePath
@@ -944,6 +808,7 @@ function Resolve-AbrVbazPolicyChildItem {
 
 function Get-AbrVbazPolicyChildItems {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Private helper name follows existing module terminology.')]
     param (
         [string] $CollectionName,
         $Policy,
@@ -964,106 +829,9 @@ function Get-AbrVbazPolicyChildItems {
     })
 }
 
-function ConvertTo-AbrVbazPolicyChildRow {
-    [CmdletBinding()]
-    param (
-        $InputObject
-    )
-
-    # Normalizes a selected/excluded policy item into consistent columns across workload types.
-    $Output = [ordered]@{}
-
-    $Name = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('name', 'displayName', 'virtualNetworkName')
-    if (Test-AbrVbazDisplayValue -Value $Name) { $Output['Name'] = ConvertTo-AbrVbazDisplayValue -InputObject $Name }
-
-    $Type = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('osType', 'databaseType', 'type')
-    if (Test-AbrVbazDisplayValue -Value $Type) { $Output['Type'] = ConvertTo-AbrVbazDisplayValue -InputObject $Type }
-
-    $Server = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('serverName')
-    if (Test-AbrVbazDisplayValue -Value $Server) { $Output['Server'] = ConvertTo-AbrVbazDisplayValue -InputObject $Server }
-
-    $StorageAccount = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('storageAccountName', 'storageAccount')
-    if (Test-AbrVbazDisplayValue -Value $StorageAccount) { $Output['Storage Account'] = ConvertTo-AbrVbazDisplayValue -InputObject $StorageAccount }
-
-    $Region = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('regionDisplayName', 'regionName', 'region')
-    if (Test-AbrVbazDisplayValue -Value $Region) { $Output['Region'] = ConvertTo-AbrVbazDisplayValue -InputObject $Region }
-
-    $Subscription = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('subscriptionName')
-    if (-not (Test-AbrVbazDisplayValue -Value $Subscription)) {
-        $Subscription = Resolve-AbrVbazSubscriptionName -SubscriptionId ([string](Get-AbrVbazPropertyValue -InputObject $InputObject -Name 'subscriptionId'))
-    }
-    if (Test-AbrVbazDisplayValue -Value $Subscription) { $Output['Subscription'] = ConvertTo-AbrVbazDisplayValue -InputObject $Subscription }
-
-    $ResourceGroup = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('resourceGroupName', 'resourceGroup')
-    if (Test-AbrVbazDisplayValue -Value $ResourceGroup) { $Output['Resource Group'] = ConvertTo-AbrVbazDisplayValue -InputObject $ResourceGroup }
-
-    $VmSize = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('vmSize')
-    if (Test-AbrVbazDisplayValue -Value $VmSize) { $Output['VM Size'] = ConvertTo-AbrVbazDisplayValue -InputObject $VmSize }
-
-    $SizeGb = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('totalSizeInGB')
-    $SizeMb = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('sizeInMb')
-    if ((Test-AbrVbazDisplayValue -Value $SizeGb) -and ([double]$SizeGb -gt 0)) {
-        $Output['Size'] = ConvertTo-AbrVbazSizeFromUnit -Value $SizeGb -Unit GB
-    } elseif ((Test-AbrVbazDisplayValue -Value $SizeMb) -and ([double]$SizeMb -gt 0)) {
-        $Output['Size'] = ConvertTo-AbrVbazSizeFromUnit -Value $SizeMb -Unit MB
-    }
-
-    $Status = Get-AbrVbazPropertyValue -InputObject $InputObject -Name @('status')
-    if (Test-AbrVbazDisplayValue -Value $Status) { $Output['Status'] = ConvertTo-AbrVbazDisplayValue -InputObject $Status }
-
-    [pscustomobject]$Output
-}
-
-function New-AbrVbazCountObject {
-    [CmdletBinding()]
-    param (
-        [string] $Name,
-        [object[]] $Items
-    )
-
-    [pscustomobject]@{
-        Name = $Name
-        Total = @($Items).Count
-    }
-}
-
-function New-AbrVbazGroupSummary {
-    [CmdletBinding()]
-    param (
-        [object[]] $Items,
-        [string[]] $GroupBy,
-        [string] $GroupLabel = 'Group'
-    )
-
-    $Rows = foreach ($Item in @($Items)) {
-        $GroupValue = $null
-        foreach ($PropertyName in $GroupBy) {
-            $GroupValue = Get-AbrVbazPropertyValue -InputObject $Item -Name $PropertyName
-            if ($GroupValue) {
-                break
-            }
-        }
-        if (-not $GroupValue) {
-            $GroupValue = Resolve-AbrVbazOperationalGroup -InputObject $Item
-        }
-        if (-not $GroupValue) {
-            $GroupValue = 'Not exposed by API'
-        }
-        [pscustomobject]@{
-            Group = ConvertTo-AbrVbazDisplayValue -InputObject $GroupValue
-        }
-    }
-
-    @($Rows | Group-Object -Property Group | Sort-Object -Property Name | ForEach-Object {
-        $Output = [ordered]@{}
-        $Output[$GroupLabel] = $_.Name
-        $Output['Total'] = $_.Count
-        [pscustomobject]$Output
-    })
-}
-
 function New-AbrVbazResourceGroupRegionSummary {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report data only and does not change system state.')]
     param (
         [object[]] $Items
     )
@@ -1114,32 +882,6 @@ function Resolve-AbrVbazSubscriptionName {
     }
 
     $SubscriptionId
-}
-
-function New-AbrVbazResourceGroupSubscriptionSummary {
-    [CmdletBinding()]
-    param (
-        [object[]] $Items
-    )
-
-    # The VBAZ resourceGroups payload does not reliably expose a region, so this
-    # summary groups resource groups by subscription and resolves the friendly name.
-    $Rows = foreach ($Item in @($Items)) {
-        $Subscription = Resolve-AbrVbazSubscriptionName -SubscriptionId ([string](Get-AbrVbazPropertyValue -InputObject $Item -Name @('subscriptionName', 'subscriptionId')))
-        if (-not (Test-AbrVbazDisplayValue -Value $Subscription)) {
-            $Subscription = 'Not exposed by API'
-        }
-        [pscustomobject]@{
-            Subscription = ConvertTo-AbrVbazDisplayValue -InputObject $Subscription
-        }
-    }
-
-    @($Rows | Group-Object -Property Subscription | Sort-Object -Property Name | ForEach-Object {
-        [pscustomobject]@{
-            Subscription = $_.Name
-            'Resource Groups' = $_.Count
-        }
-    })
 }
 
 function Resolve-AbrVbazOperationalGroup {
@@ -1232,6 +974,7 @@ function Get-AbrVbazSessionTypeSortKey {
 
 function Set-AbrVbazSessionRowStyle {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report data only and does not change system state.')]
     param (
         [object[]] $Rows
     )
@@ -1373,6 +1116,7 @@ function Get-AbrVbazStatusColor {
 
 function New-AbrVbazStatusChart {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report data only and does not change system state.')]
     param (
         [string] $Title,
         [object[]] $Items
@@ -1406,6 +1150,7 @@ function New-AbrVbazStatusChart {
 
 function New-AbrVbazPolicyStatusChart {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report data only and does not change system state.')]
     param (
         [string] $Title,
         [object[]] $Items
@@ -1450,6 +1195,7 @@ function New-AbrVbazPolicyStatusChart {
 
 function New-AbrVbazCountChart {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report data only and does not change system state.')]
     param (
         [string] $Title,
         [object[]] $CountObjects
@@ -1475,88 +1221,6 @@ function New-AbrVbazCountChart {
         Write-PScriboMessage -IsWarning -Message "Unable to create chart '$Title': $($_.Exception.Message)"
         $null
     }
-}
-
-function ConvertTo-AbrVbazOverviewStatisticsRows {
-    [CmdletBinding()]
-    param (
-        [object[]] $Items
-    )
-
-    $Statistics = @($Items) | Select-Object -First 1
-    if (-not $Statistics) {
-        return @()
-    }
-
-    $Output = [ordered]@{}
-    $Metrics = [ordered]@{
-        'Snapshot Restore Points' = @{ Current = 'snapshotsCount'; Total = 'snapshotsTotalCount' }
-        'Backup Restore Points' = @{ Current = 'backupsCount'; Total = 'backupsTotalCount' }
-        'Archive Restore Points' = @{ Current = 'archivesCount'; Total = 'archivesTotalCount' }
-    }
-
-    foreach ($Label in $Metrics.Keys) {
-        $Current = Get-AbrVbazPropertyValue -InputObject $Statistics -Name @($Metrics[$Label].Current)
-        if (Test-AbrVbazDisplayValue -Value $Current) {
-            $Output[$Label] = ConvertTo-AbrVbazDisplayValue -InputObject $Current
-            # Only surface the "Total" variant when it differs from the current count.
-            $Total = Get-AbrVbazPropertyValue -InputObject $Statistics -Name @($Metrics[$Label].Total)
-            if ((Test-AbrVbazDisplayValue -Value $Total) -and ([string]$Total -ne [string]$Current)) {
-                $Output["$Label (Total)"] = ConvertTo-AbrVbazDisplayValue -InputObject $Total
-            }
-        }
-    }
-
-    # Carry any additional, non-duplicate fields the dashboard may expose.
-    foreach ($Property in $Statistics.PSObject.Properties) {
-        if ($Property.Name -match '(?i)(count|usage|space|items|policies|sessions|repositories)' -and $Property.Name -notmatch '(?i)(snapshots|backups|archives)') {
-            $Label = Format-AbrVbazPropertyLabel -Name $Property.Name
-            if (-not $Output.Contains($Label) -and (Test-AbrVbazDisplayValue -Value $Property.Value)) {
-                $Output[$Label] = ConvertTo-AbrVbazTableValue -PropertyName $Property.Name -Value $Property.Value
-            }
-        }
-    }
-
-    @([pscustomobject]$Output)
-}
-
-function ConvertTo-AbrVbazStorageUsageRows {
-    [CmdletBinding()]
-    param (
-        [object[]] $Items
-    )
-
-    $Rows = @()
-    foreach ($Item in @($Items)) {
-        $MetricMap = [ordered]@{
-            'Restore Point Count' = @{ Names = @('snapshotsCount', 'snapshotCount', 'restorePointsCount'); Type = 'Count'; Notes = 'Number of restore point records reported by the dashboard.' }
-            'Total Usage' = @{ Names = @('totalUsage', 'totalUsedSpace', 'usedSpace'); Type = 'Capacity'; Notes = 'Total protected data stored across reported storage tiers.' }
-            'Cool Tier Usage' = @{ Names = @('coolUsage', 'backupCount', 'backupUsage'); Type = 'Capacity'; Notes = 'Bytes stored in cool/backup tier storage.' }
-            'Archive Tier Usage' = @{ Names = @('archiveUsage', 'archivesCount', 'archiveCount'); Type = 'Capacity'; Notes = 'Bytes stored in archive tier storage.' }
-        }
-
-        foreach ($MetricName in $MetricMap.Keys) {
-            $Definition = $MetricMap[$MetricName]
-            $Value = Get-AbrVbazPropertyValue -InputObject $Item -Name $Definition.Names
-            if (-not (Test-AbrVbazDisplayValue -Value $Value)) {
-                continue
-            }
-            $DisplayValue = if ($Definition.Type -eq 'Capacity') {
-                ConvertTo-AbrVbazByteSize -Value $Value
-            } else {
-                ConvertTo-AbrVbazDisplayValue -InputObject $Value
-            }
-            $Rows += [pscustomobject]@{
-                Metric = $MetricName
-                Value = $DisplayValue
-                'Raw Value' = ConvertTo-AbrVbazDisplayValue -InputObject $Value
-                Type = $Definition.Type
-                Notes = $Definition.Notes
-            }
-        }
-    }
-
-    $Rows
 }
 
 function Test-AbrVbazAnyHealthCheckEnabled {
@@ -1586,6 +1250,7 @@ function Test-AbrVbazAnyHealthCheckEnabled {
 
 function New-AbrVbazHealthFinding {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report data only and does not change system state.')]
     param (
         [string] $Category,
         [string] $Item,
@@ -1604,6 +1269,7 @@ function New-AbrVbazHealthFinding {
 
 function Get-AbrVbazHealthFindings {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Private helper name follows existing module terminology.')]
     param ()
 
     $Findings = [System.Collections.Generic.List[object]]::new()
@@ -1710,125 +1376,4 @@ function Get-AbrVbazHealthFindings {
 
     $SeverityOrder = @{ 'Critical' = 0; 'Warning' = 1 }
     @($Findings | Sort-Object @{ Expression = { $SeverityOrder[$_.Severity] } }, Category, Item)
-}
-
-function Add-AbrVbazTable {
-    [CmdletBinding()]
-    param (
-        [string] $Name,
-        [object[]] $InputObject,
-        [string[]] $Columns,
-        [switch] $List
-    )
-
-    $Rows = @($InputObject)
-    $Rows = @($Rows | Where-Object {
-        $MeaningfulValues = @($_.PSObject.Properties | Where-Object {
-            $_.Name -notlike '*__Style' -and (Test-AbrVbazDisplayValue -Value $_.Value)
-        })
-        $MeaningfulValues.Count -gt 0
-    })
-    if (-not $Rows) {
-        Paragraph "No $Name data was returned by the appliance."
-        return
-    }
-
-    if ($List -and $Rows.Count -gt 1) {
-        $MergedRow = [ordered]@{}
-        foreach ($Row in $Rows) {
-            foreach ($Property in $Row.PSObject.Properties | Where-Object { $_.Name -notlike '*__Style' }) {
-                if ((Test-AbrVbazDisplayValue -Value $Property.Value) -and -not $MergedRow.Contains($Property.Name)) {
-                    $MergedRow[$Property.Name] = $Property.Value
-                    # Carry any health-check styling marker so highlights survive the list merge.
-                    $StyleProperty = $Row.PSObject.Properties["$($Property.Name)__Style"]
-                    if ($StyleProperty) {
-                        $MergedRow["$($Property.Name)__Style"] = $StyleProperty.Value
-                    }
-                }
-            }
-        }
-        $Rows = @([pscustomobject]$MergedRow)
-    }
-
-    $MaxTableRows = 0
-    if ($Options.PSObject.Properties['MaxTableRows'] -and $Options.MaxTableRows) {
-        $MaxTableRows = [int]$Options.MaxTableRows
-    }
-    if ($MaxTableRows -gt 0 -and $Rows.Count -gt $MaxTableRows) {
-        Paragraph "$Name contains $($Rows.Count) records. Showing the first $MaxTableRows records returned by the appliance. Increase Options.MaxTableRows or set it to 0 for the full table."
-        $Rows = @($Rows | Select-Object -First $MaxTableRows)
-    }
-
-    $TableChunkSize = 0
-    if ($Options.PSObject.Properties['TableChunkSize'] -and $Options.TableChunkSize) {
-        $TableChunkSize = [int]$Options.TableChunkSize
-    }
-
-    $TableParams = @{
-        Name = $Name
-        List = [bool]$List
-    }
-    if (-not $Columns) {
-        $ColumnNames = [ordered]@{}
-        foreach ($Row in $Rows) {
-            foreach ($Property in $Row.PSObject.Properties | Where-Object { $_.Name -notlike '*__Style' }) {
-                if (-not $ColumnNames.Contains($Property.Name)) {
-                    $ColumnNames[$Property.Name] = $true
-                }
-            }
-        }
-        $Columns = @($ColumnNames.Keys)
-    } else {
-        $Columns = @($Columns)
-    }
-
-    $Columns = @($Columns | Where-Object {
-        $ColumnName = $_
-        @($Rows | Where-Object { Test-AbrVbazDisplayValue -Value $_.$ColumnName }).Count -gt 0
-    })
-
-    if ($Columns.Count -lt 2) {
-        foreach ($Row in $Rows) {
-            if (-not $Row.PSObject.Properties['Value']) {
-                $Row | Add-Member -NotePropertyName 'Value' -NotePropertyValue '--' -Force
-            }
-        }
-        $Columns = @($Columns + 'Value')
-    }
-    $TableParams['Columns'] = [string[]]$Columns
-    # Always specify ColumnWidths (AsBuiltReport table standard): 40/60 for key/value List tables,
-    # evenly distributed and summing to 100 for multi-column tables.
-    if ($List) {
-        $TableParams['ColumnWidths'] = 40, 60
-    } else {
-        $ColumnCount = @($Columns).Count
-        if ($ColumnCount -ge 1) {
-            $Base = [math]::Floor(100 / $ColumnCount)
-            $Widths = @(for ($i = 0; $i -lt $ColumnCount; $i++) { $Base })
-            $Remainder = 100 - ($Base * $ColumnCount)
-            for ($i = 0; $i -lt $Remainder; $i++) { $Widths[$i] += 1 }
-            $TableParams['ColumnWidths'] = [int[]]$Widths
-        }
-    }
-    if ($Report.ShowTableCaptions -and -not $List) {
-        $TableParams['Caption'] = "- $Name"
-    }
-
-    if (-not $List -and $TableChunkSize -gt 0 -and $Rows.Count -gt $TableChunkSize) {
-        Paragraph "$Name contains $($Rows.Count) records. Rendering the table in chunks of $TableChunkSize rows."
-        for ($Start = 0; $Start -lt $Rows.Count; $Start += $TableChunkSize) {
-            $End = [Math]::Min($Start + $TableChunkSize - 1, $Rows.Count - 1)
-            $ChunkRows = @($Rows[$Start..$End])
-            $ChunkParams = $TableParams.Clone()
-            $ChunkName = "$Name (Rows $($Start + 1)-$($End + 1) of $($Rows.Count))"
-            $ChunkParams['Name'] = $ChunkName
-            if ($Report.ShowTableCaptions) {
-                $ChunkParams['Caption'] = "- $ChunkName"
-            }
-            $ChunkRows | Table @ChunkParams
-        }
-        return
-    }
-
-    $Rows | Table @TableParams
 }
