@@ -1,5 +1,6 @@
 function New-AbrVbazDiagramInfo {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report diagram data only and does not change system state.')]
     param (
         $InputObject,
         [string[]] $Properties
@@ -58,6 +59,7 @@ function ConvertTo-AbrVbazDiagramValue {
 
 function New-AbrVbazDiagramItem {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report diagram data only and does not change system state.')]
     param (
         $InputObject,
         [string] $DefaultName,
@@ -75,6 +77,7 @@ function New-AbrVbazDiagramItem {
 
 function New-AbrVbazDiagramSummaryItem {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report diagram data only and does not change system state.')]
     param (
         [string] $Name,
         [int] $Total,
@@ -92,6 +95,7 @@ function New-AbrVbazDiagramSummaryItem {
 
 function New-AbrVbazDiagramNodeTable {
     [CmdletBinding()]
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Private helper creates report diagram data only and does not change system state.')]
     param (
         [string] $NodeName,
         [string] $Label,
@@ -238,9 +242,7 @@ function Get-AbrVbazDiagram {
     if ($RegionCount -eq 0) {
         $RegionCount = @($script:AbrVbazInventory.Regions).Count
     }
-    $RepositoryCount = @($script:AbrVbazInventory.Repositories).Count + @($script:AbrVbazInventory.VeeamVaults).Count
     $WorkerCount = @($script:AbrVbazInventory.Workers).Count
-    $PolicyCount = @($script:AbrVbazInventory.VmPolicies).Count + @($script:AbrVbazInventory.SlaVmPolicies).Count + @($script:AbrVbazInventory.FileSharePolicies).Count + @($script:AbrVbazInventory.SqlPolicies).Count + @($script:AbrVbazInventory.CosmosDbPolicies).Count + @($script:AbrVbazInventory.VnetPolicy).Count
     $ProtectedCount = @($script:AbrVbazInventory.ProtectedVirtualMachines).Count + @($script:AbrVbazInventory.ProtectedDatabases).Count + @($script:AbrVbazInventory.ProtectedFileShares).Count + @($script:AbrVbazInventory.ProtectedCosmosDbAccounts).Count + @($script:AbrVbazInventory.ProtectedVnet).Count
     $RestorePointCount = @($script:AbrVbazInventory.VmRestorePoints).Count + @($script:AbrVbazInventory.SqlRestorePoints).Count + @($script:AbrVbazInventory.FileShareRestorePoints).Count + @($script:AbrVbazInventory.CosmosRepositoryRestorePoints).Count + @($script:AbrVbazInventory.CosmosContinuousRestorePoints).Count + @($script:AbrVbazInventory.VnetRestorePoints).Count
 

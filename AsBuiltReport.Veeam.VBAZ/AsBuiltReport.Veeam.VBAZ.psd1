@@ -20,10 +20,10 @@
     PrivateData = @{
         PSData = @{
             Tags = @('AsBuiltReport', 'Report', 'Veeam', 'VBAZ', 'Azure', 'Documentation', 'REST', 'PScribo', 'Windows', 'Linux', 'MacOS', 'PSEdition_Desktop', 'PSEdition_Core')
-            LicenseUri = 'https://github.com/acgdickie/AsBuiltReport.Veeam.VBAZ/blob/master/LICENSE'
-            ProjectUri = 'https://github.com/acgdickie/AsBuiltReport.Veeam.VBAZ'
-            IconUri = 'https://github.com/acgdickie.png'
-            ReleaseNotes = 'https://raw.githubusercontent.com/acgdickie/AsBuiltReport.Veeam.VBAZ/master/CHANGELOG.md'
+            LicenseUri = 'https://github.com/AsBuiltReport/AsBuiltReport.Veeam.VBAZ/blob/master/LICENSE'
+            ProjectUri = 'https://github.com/AsBuiltReport/AsBuiltReport.Veeam.VBAZ'
+            IconUri = 'https://raw.githubusercontent.com/AsBuiltReport/.github/main/profile/images/AsBuiltReport.png'
+            ReleaseNotes = 'https://raw.githubusercontent.com/AsBuiltReport/AsBuiltReport.Veeam.VBAZ/master/CHANGELOG.md'
         }
     }
 }

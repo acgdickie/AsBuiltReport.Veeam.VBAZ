@@ -99,6 +99,27 @@ Describe 'Source file integrity' {
         [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$errors) | Out-Null
         $errors | Should -BeNullOrEmpty
     }
+
+    It 'does not use generic report table construction helpers' {
+        $helperNames = @(
+            'Add-AbrVbazTable',
+            'ConvertTo-AbrVbazTableObject',
+            'ConvertTo-AbrVbazVmPolicyTableObject',
+            'ConvertTo-AbrVbazRestorePointTableObject',
+            'ConvertTo-AbrVbazPolicyChildRow',
+            'New-AbrVbazCountObject',
+            'New-AbrVbazGroupSummary',
+            'New-AbrVbazResourceGroupSubscriptionSummary',
+            'ConvertTo-AbrVbazOverviewStatisticsRows',
+            'ConvertTo-AbrVbazStorageUsageRows'
+        )
+        foreach ($sourceFile in $SourceFiles) {
+            $content = Get-Content -Path $sourceFile.Path -Raw
+            foreach ($helperName in $helperNames) {
+                $content | Should -Not -Match "\b$helperName\b" -Because "$($sourceFile.Name) should build rows and call Table directly"
+            }
+        }
+    }
 }
 
 Describe 'Per-resource function layout' {
